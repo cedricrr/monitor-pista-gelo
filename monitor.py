@@ -7,7 +7,9 @@ celular (ntfy.sh) quando um horário passa de "esgotado" para "com vagas".
 Configuração (variáveis de ambiente ou arquivo .env ao lado do script):
   PISTA_USER    CPF (com ou sem pontuação)
   PISTA_PASS    senha do site
-  NTFY_TOPIC    nome do tópico ntfy (escolha algo longo e difícil de adivinhar)
+  NTFY_TOPIC    (opcional) tópico ntfy para aviso no celular
+  SMTP_USER / SMTP_PASS / EMAIL_TO   (opcional) e-mail via Gmail (senha de app); EMAIL_TO padrão = SMTP_USER
+  FAIL_ON_NEW=1 (opcional) termina com erro quando há vaga nova, para o GitHub avisar por e-mail
 Opcionais:
   PISTA_EVENT_END   data final a consultar (padrão 2026-12-22)
   PISTA_PERIODS     ids de turno, separados por vírgula (padrão 1,2)
@@ -16,11 +18,14 @@ Opcionais:
 """
 import json
 import os
+import smtplib
+import ssl
 import sys
 import time
 import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta
+from email.message import EmailMessage
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -68,21 +73,42 @@ def login(api, user, password):
     return resp["data"]["access_token"]
 
 
+def send_email(title, message):
+    user, pwd = os.environ.get("SMTP_USER"), os.environ.get("SMTP_PASS")
+    if not user or not pwd:
+        return False
+    msg = EmailMessage()
+    msg["Subject"] = title
+    msg["From"] = user
+    msg["To"] = os.environ.get("EMAIL_TO") or user
+    msg.set_content(message)
+    host = os.environ.get("SMTP_HOST", "smtp.gmail.com")
+    with smtplib.SMTP_SSL(host, 465, context=ssl.create_default_context(), timeout=30) as smtp:
+        smtp.login(user, pwd)
+        smtp.send_message(msg)
+    return True
+
+
 def notify(topic, title, message):
-    if not topic:
-        print(f"[sem NTFY_TOPIC] {title}: {message}")
-        return
-    req = urllib.request.Request(
-        f"https://ntfy.sh/{topic}",
-        data=message.encode("utf-8"),
-        method="POST",
-        headers={
-            "Title": title.encode("utf-8").decode("latin-1", "ignore"),
-            "Priority": "high",
-            "Tags": "ice_skate",
-        },
-    )
-    urllib.request.urlopen(req, timeout=20).read()
+    sent = False
+    try:
+        sent = send_email(title, message) or sent
+    except Exception as e:
+        print(f"Falha ao enviar e-mail: {type(e).__name__}")
+    if topic:
+        try:
+            req = urllib.request.Request(
+                f"https://ntfy.sh/{topic}",
+                data=message.encode("utf-8"),
+                method="POST",
+                headers={"Title": title.encode("ascii", "ignore").decode(), "Priority": "high", "Tags": "ice_skate"},
+            )
+            urllib.request.urlopen(req, timeout=20).read()
+            sent = True
+        except Exception as e:
+            print(f"Falha ao enviar ntfy: {type(e).__name__}")
+    if not sent:
+        print(f"[sem canal de aviso] {title}: {message}")
 
 
 def load_state():
@@ -166,6 +192,9 @@ def main():
         lista = "\n".join(sorted(new.values()))
         notify(topic, f"Vaga na pista de gelo! ({len(new)})", lista + "\n\nhttps://pista-de-gelo-agendamento.boavista.rr.gov.br/event/1/scheduling")
     save_state(set(available))
+    if new and os.environ.get("FAIL_ON_NEW") == "1":
+        print(f"{datetime.now(TZ):%d/%m %H:%M} VAGA NOVA: " + "; ".join(sorted(new.values())))
+        sys.exit(3)  # faz o GitHub mandar e-mail de "execução falhou"
     print(f"{datetime.now(TZ):%d/%m %H:%M} consultas={checked} erros={errors} com_vaga={len(available)} novas={len(new)}")
 
 
