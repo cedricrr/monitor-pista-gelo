@@ -32,6 +32,7 @@ jobs:
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           EMAIL_TO: ${{ secrets.EMAIL_TO }}
           FAIL_ON_NEW: "1"
+          PISTA_DEBUG: "1"
         run: |
           [ -f state.json ] || echo '[]' > state.json
           python3 monitor.py

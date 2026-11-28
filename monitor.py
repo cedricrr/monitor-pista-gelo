@@ -130,6 +130,10 @@ def main():
     debug = os.environ.get("PISTA_DEBUG") == "1"
     periods = [p.strip() for p in os.environ.get("PISTA_PERIODS", "1,2").split(",") if p.strip()]
     end = date.fromisoformat(os.environ.get("PISTA_EVENT_END", "2026-12-22"))
+    user = (user or "").strip()
+    password = (password or "").strip("\r\n")
+    if debug:
+        print(f"CPF com {sum(c.isdigit() for c in user)} dígitos; senha com {len(password)} caracteres")
     if not user or not password:
         sys.exit("Defina PISTA_USER e PISTA_PASS (veja .env.example).")
 
@@ -140,6 +144,13 @@ def main():
         detalhe = type(e).__name__
         if isinstance(e, urllib.error.HTTPError):
             detalhe += f" (HTTP {e.code})"
+            try:
+                corpo = json.loads(e.read().decode("utf-8", "ignore"))
+                msg = corpo.get("message") if isinstance(corpo, dict) else None
+                if msg:
+                    detalhe += f" mensagem da API: {str(msg)[:200]}"
+            except Exception:
+                pass
         elif isinstance(e, urllib.error.URLError):
             detalhe += f" ({e.reason})"
         notify(topic, "Monitor da pista: falha no login", f"Não consegui entrar: {detalhe}")
