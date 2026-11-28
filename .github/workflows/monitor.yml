@@ -1,0 +1,38 @@
+name: Monitor de vagas da pista de gelo
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # a cada 10 min (o GitHub pode atrasar)
+  workflow_dispatch:          # botão "Run workflow" para testar na hora
+
+concurrency:
+  group: pista-monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restaurar estado (vagas já avisadas)
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: pista-state-${{ github.run_id }}
+          restore-keys: pista-state-
+
+      - name: Consultar vagas
+        env:
+          PISTA_USER: ${{ secrets.PISTA_USER }}
+          PISTA_PASS: ${{ secrets.PISTA_PASS }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python3 monitor.py
+
+      - name: Salvar estado
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: pista-state-${{ github.run_id }}
