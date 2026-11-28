@@ -28,7 +28,9 @@ jobs:
           PISTA_USER: ${{ secrets.PISTA_USER }}
           PISTA_PASS: ${{ secrets.PISTA_PASS }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
-        run: python3 monitor.py
+        run: |
+          [ -f state.json ] || echo '[]' > state.json
+          python3 monitor.py
 
       - name: Salvar estado
         if: always()

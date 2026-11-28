@@ -111,8 +111,13 @@ def main():
         token = login(api, user, password)
     except Exception as e:
         # Não imprime o corpo da resposta, para não vazar dados pessoais.
-        notify(topic, "Monitor da pista: falha no login", f"Não consegui entrar: {type(e).__name__}")
-        sys.exit(f"Falha no login: {type(e).__name__}")
+        detalhe = type(e).__name__
+        if isinstance(e, urllib.error.HTTPError):
+            detalhe += f" (HTTP {e.code})"
+        elif isinstance(e, urllib.error.URLError):
+            detalhe += f" ({e.reason})"
+        notify(topic, "Monitor da pista: falha no login", f"Não consegui entrar: {detalhe}")
+        sys.exit(f"Falha no login: {detalhe}")
 
     today = datetime.now(TZ).date()
     available = {}  # chave -> descrição
