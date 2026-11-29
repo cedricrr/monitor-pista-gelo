@@ -3,6 +3,7 @@ name: Monitor de vagas da pista de gelo
 on:
   schedule:
     - cron: "*/10 * * * *"   # a cada 10 min (o GitHub pode atrasar)
+    - cron: "0-30/5 4 * * *"  # 00:00-00:30 de Boa Vista (04:00 UTC): a cada 5 min, para as liberações de datas novas
   workflow_dispatch:          # botão "Run workflow" para testar na hora
 
 concurrency:
