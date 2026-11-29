@@ -56,6 +56,15 @@ def fmt_cpf(raw):
 
 def http(method, url, body=None, token=None, timeout=20):
     headers = {"Accept": "application/json", "User-Agent": "pista-gelo-monitor/1.0"}
+    # A API exige o "ambiente de acesso" (APP_API_ENVIRONMENT do config.json do site).
+    # O nome exato do cabeçalho não é público; envia os nomes mais comuns.
+    env_value = os.environ.get("PISTA_ENVIRONMENT", "web-public")
+    names = ["X-Environment", "Environment", "X-Access-Environment", "Access-Environment",
+             "X-Api-Environment", "X-App-Environment", "X-Ambiente", "Ambiente"]
+    if os.environ.get("PISTA_ENV_HEADER"):
+        names = [os.environ["PISTA_ENV_HEADER"]]
+    for n in names:
+        headers[n] = env_value
     data = None
     if body is not None:
         data = json.dumps(body).encode()
