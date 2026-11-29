@@ -167,7 +167,7 @@ def main():
 
     today = datetime.now(TZ).date()
     available = {}  # chave -> descrição
-    checked = errors = 0
+    checked = errors = total_slots = 0
     day = today
     while day <= end:
         for pid in periods:
@@ -194,6 +194,7 @@ def main():
                 continue
             checked += 1
             for slot in (resp or {}).get("data") or []:
+                total_slots += 1
                 if slot.get("has_vacancies"):
                     key = f"{slot['id']}|{slot['start_time']}"
                     hora = slot["start_time"][11:16]
@@ -215,7 +216,7 @@ def main():
     if new and os.environ.get("FAIL_ON_NEW") == "1":
         print(f"{datetime.now(TZ):%d/%m %H:%M} VAGA NOVA: " + "; ".join(sorted(new.values())))
         sys.exit(3)  # faz o GitHub mandar e-mail de "execução falhou"
-    print(f"{datetime.now(TZ):%d/%m %H:%M} consultas={checked} erros={errors} com_vaga={len(available)} novas={len(new)}")
+    print(f"{datetime.now(TZ):%d/%m %H:%M} consultas={checked} horarios={total_slots} erros={errors} com_vaga={len(available)} novas={len(new)}")
 
 
 if __name__ == "__main__":
